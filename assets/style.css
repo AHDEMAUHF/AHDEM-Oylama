@@ -132,6 +132,8 @@ input:focus, textarea:focus, select:focus {
 .btn.ghost:hover { background: var(--paper-2); }
 .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
 .btn.dark:hover { background: var(--ink-2); }
+.btn.turkuaz { background: #16808A; border-color: #16808A; }
+.btn.turkuaz:hover { background: #116870; border-color: #116870; }
 .btn.sm { padding: 7px 13px; font-size: .84rem; }
 .btn.danger { background: transparent; color: var(--no); border-color: var(--no); }
 .btn.danger:hover { background: var(--no); color: #fff; }
