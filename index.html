@@ -54,7 +54,7 @@
 
 <script type="module">
 import {
-  sb, $, esc, ensureAnonSession, normalizeName, titleCase,
+  sb, $, esc, ensureAnonSession, anonOturumuYenile, normalizeName, titleCase,
   vekilDurum, listen, warnIfNotConfigured, zamanAsimi, agHatasiMi, bekle
 } from "./assets/app.js";
 
@@ -188,11 +188,20 @@ async function girisYap() {
 
   busy = true;
   $("#btn-gir").disabled = true;
-  const sonuc = await sb
+  const kaydet = () => sb
     .from("voters")
     .insert({ id: uid, full_name: titleCase(ham), name_key: key })
     .select()
     .single();
+  let sonuc = await kaydet();
+  // 23503: bu telefonda saklı oturumun kullanıcısı Supabase'den silinmiş.
+  // Yeni oturum açılıp kayıt bir kez daha denenir.
+  if (sonuc.error?.code === "23503") {
+    try {
+      uid = (await anonOturumuYenile()).user.id;
+      sonuc = await kaydet();
+    } catch { /* aşağıda hata mesajı gösterilir */ }
+  }
   busy = false;
   $("#btn-gir").disabled = false;
 
@@ -208,6 +217,8 @@ async function girisYap() {
       ? '<div class="note error">Bağlantı zayıf, kayıt yapılamadı. Lütfen tekrar deneyin.</div>'
       : sonuc.error.code === "23505"
       ? '<div class="note error">Bu isim salonda zaten kayıtlı. Yanlışlıkla olduysa divandan kaydınızın silinmesini isteyin.</div>'
+      : sonuc.error.code === "23503"
+      ? '<div class="note error">Oturumunuz yenilenemedi. Sayfayı yenileyip tekrar deneyin.</div>'
       : '<div class="note error">Kayıt yapılamadı: ' + esc(sonuc.error.message) + "</div>";
     return;
   }

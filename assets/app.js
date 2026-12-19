@@ -100,6 +100,16 @@ export async function ensureAnonSession() {
 }
 
 /**
+ * Tarayıcıda saklı oturumun kullanıcısı Supabase'den silinmişse o oturumu
+ * bırakıp yenisini açar.
+ */
+export async function anonOturumuYenile() {
+  const { error } = await sb.auth.signOut({ scope: "local" });
+  if (error) throw error;
+  return ensureAnonSession();
+}
+
+/**
  * Vekil ekranının ihtiyacı olan her şey tek istekte: vekil kaydım, açık
  * oylama ve o oylamadaki oyum -> { me, poll, vote }.
  * Veritabanındaki vekil_durum() fonksiyonunu kullanır; fonksiyon henüz
