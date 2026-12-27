@@ -18,7 +18,7 @@
 <script type="module">
 import {
   CONFIG, $, esc, ensureAnonSession, getActivePoll, getLastClosedPoll,
-  getTally, getVoterCount, listen, sonucHtml, warnIfNotConfigured
+  getTally, getVoterCount, listen, seyrelt, sonucHtml, warnIfNotConfigured
 } from "./assets/app.js";
 
 const kok = $("#ekran");
@@ -26,12 +26,13 @@ const kok = $("#ekran");
 async function baslat() {
   if (warnIfNotConfigured()) return;
   await ensureAnonSession();
-  await ciz();
-  listen("ekran-polls", "polls", ciz);
-  listen("ekran-tally", "poll_tally", ciz);
-  listen("ekran-voters", "voters", ciz);
+  const yenile = seyrelt(ciz, 1000);   // yoğun oylamada saniyede en fazla bir çizim
+  yenile();
+  listen("ekran-polls", "polls", yenile);
+  listen("ekran-tally", "poll_tally", yenile);
+  listen("ekran-voters", "voters", yenile);
   // Canlı bağlantı kopsa bile ekran donmasın:
-  setInterval(ciz, 15000);
+  setInterval(yenile, 15000);
 }
 
 function bas(icerik) {

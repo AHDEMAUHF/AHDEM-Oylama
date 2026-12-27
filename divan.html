@@ -153,7 +153,7 @@
 <script type="module">
 import {
   sb, CONFIG, $, $$, esc, listen, pct, fmtDateTime, sonucHtml, pastaEtkilesim,
-  getTally, getVoterCount, getParticipants, downloadExcel, warnIfNotConfigured
+  getTally, getVoterCount, seyrelt, getParticipants, downloadExcel, warnIfNotConfigured
 } from "./assets/app.js";
 
 let polls = [], voters = [];
@@ -282,10 +282,15 @@ function panelAc() {
   secenekAlaniKur();
   pastaEtkilesim($("#aktif"));
   tazele();
-  listen("divan-polls", "polls", tazele);
-  listen("divan-tally", "poll_tally", tazele);
-  listen("divan-voters", "voters", tazele);
-  listen("divan-votes", "votes", tazele);
+  // Oylar ayrıca dinlenmez: her oy zaten sayacı değiştirir, ikisini dinlemek
+  // aynı oy için iki mesaj demektir.
+  listen("divan-polls", "polls", () => { eskiPolls = true; yenile(); });
+  listen("divan-tally", "poll_tally", yenile);
+  listen("divan-voters", "voters", () => { eskiVoters = true; yenile(); });
+  // Yedek: canlı bağlantı kopsa bile panel donmasın.
+  setInterval(() => { if (!document.hidden) tazele(); }, 20000 + Math.random() * 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tazele(); });
+  addEventListener("online", tazele);
   hesaplariCiz();
   setInterval(() => { if (!document.hidden) hesaplariCiz(); }, 20000);
 }
@@ -433,18 +438,28 @@ async function vekilSil(id, ad) {
 
 /* ---------- Ekranı yenile ---------- */
 
-async function tazele() {
-  const [{ data: p }, { data: v }] = await Promise.all([
-    sb.from("polls").select("*").order("created_at", { ascending: false }),
-    sb.from("voters").select("*").order("created_at", { ascending: true }),
-  ]);
-  polls = p ?? [];
-  voters = v ?? [];
+// Yoğun oylamada her oy için değil, en fazla saniyede bir kez yenilenir.
+// Oylama ve vekil listeleri yalnızca değiştiklerinde yeniden çekilir.
+let eskiPolls = true, eskiVoters = true;
 
+const yenile = seyrelt(async () => {
+  const pAl = eskiPolls, vAl = eskiVoters;
+  eskiPolls = eskiVoters = false;
+  const [p, v] = await Promise.all([
+    pAl ? sb.from("polls").select("*").order("created_at", { ascending: false }) : null,
+    vAl ? sb.from("voters").select("*").order("created_at", { ascending: true }) : null,
+  ]);
+  // İstek başarısızsa ekrandaki liste silinmez, sonraki yenilemede tekrar istenir.
+  if (p?.error) eskiPolls = true; else if (p) polls = p.data;
+  if (v?.error) eskiVoters = true; else if (v) voters = v.data;
+
+  if (p && !p.error) listeCiz();
+  if (v && !v.error) vekilCiz();
   await aktifCiz();
-  listeCiz();
-  vekilCiz();
-}
+}, 1000);
+
+/** Her şeyi baştan iste. */
+function tazele() { eskiPolls = eskiVoters = true; yenile(); }
 
 async function aktifCiz() {
   const kok = $("#aktif");

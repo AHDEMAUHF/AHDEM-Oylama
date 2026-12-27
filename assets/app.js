@@ -57,6 +57,27 @@ export function agHatasiMi(sonuc) {
   return !!sonuc?.error && (sonuc.status === 0 || sonuc.status >= 500);
 }
 
+/**
+ * Sık gelen canlı mesajları birleştirir: fn üst üste çalışmaz, iki çalışma
+ * arasında en az ms geçer; arada gelen çağrılar kaybolmaz, tek çalışmada toplanır.
+ */
+export function seyrelt(fn, ms) {
+  let calisiyor = false, sayac = null, tekrar = false, son = 0;
+  async function calis() {
+    sayac = null;
+    calisiyor = true;
+    try { await fn(); } catch (e) { console.warn("Yenilenemedi:", e); }
+    son = Date.now();
+    calisiyor = false;
+    if (tekrar) { tekrar = false; iste(); }
+  }
+  function iste() {
+    if (calisiyor) { tekrar = true; return; }
+    sayac ??= setTimeout(calis, Math.max(0, son + ms - Date.now()));
+  }
+  return iste;
+}
+
 export const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const $ = (s, root = document) => root.querySelector(s);
