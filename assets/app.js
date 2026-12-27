@@ -261,9 +261,21 @@ export function warnIfNotConfigured() {
 
 /* ============================================================
    Sonuç grafiği (halka pasta) — divan ve yansıtma ekranı
-   Renkler seçeneğin sırasına bağlıdır, oy sırasına değil: "Kabul"
-   her zaman aynı renktir. Paletler style.css'te (--s1 … --s5).
+   Kabul/Evet yeşil, Ret/Hayır kırmızı, Çekimser gridir; sıraları
+   değişse de renkleri değişmez. Başka adlı seçenekler sırasına göre
+   renk alır. Paletler style.css'te (--kabul, --ret, --cekimser, --s1 … --s5).
    ============================================================ */
+
+const OY_TURU = {
+  kabul: "kabul", evet: "kabul",
+  ret: "ret", red: "ret", "hayır": "ret",
+  "çekimser": "cekimser",
+};
+
+/** Seçenek adı -> "kabul" | "ret" | "cekimser" | "" (özel seçenek) */
+export const oyTuru = (ad) => OY_TURU[normalizeName(ad)] ?? "";
+
+const renk = (options, i) => `var(--${oyTuru(options[i]) || "s" + (i + 1)})`;
 
 /** Pasta en fazla bu kadar seçenekle çizilir; fazlasında çubuklara dönülür. */
 export const PASTA_MAX = 5;
@@ -291,7 +303,7 @@ function pastaHtml(options, tally, gizli) {
       const baslik = `<title>${esc(options[i])}: ${n} oy (%${pct(n, toplam)})</title>`;
       if (n === toplam) {                 // tek seçenek her şeyi aldıysa tam halka
         dilimler += `<circle class="dilim" data-i="${i}" cx="${C}" cy="${C}" r="${(R + r) / 2}"
-                      fill="none" stroke="var(--s${i + 1})" stroke-width="${R - r}">${baslik}</circle>`;
+                      fill="none" stroke="${renk(options, i)}" stroke-width="${R - r}">${baslik}</circle>`;
         return;
       }
       const a0 = aci, a1 = aci + (n / toplam) * 2 * Math.PI;
@@ -299,7 +311,7 @@ function pastaHtml(options, tally, gizli) {
       const buyuk = a1 - a0 > Math.PI ? 1 : 0;
       const d = `M ${nokta(R, a0)} A ${R} ${R} 0 ${buyuk} 1 ${nokta(R, a1)}
                  L ${nokta(r, a1)} A ${r} ${r} 0 ${buyuk} 0 ${nokta(r, a0)} Z`;
-      dilimler += `<path class="dilim" data-i="${i}" d="${d}" fill="var(--s${i + 1})">${baslik}</path>`;
+      dilimler += `<path class="dilim" data-i="${i}" d="${d}" fill="${renk(options, i)}">${baslik}</path>`;
     });
   } else {
     dilimler = `<circle cx="${C}" cy="${C}" r="${(R + r) / 2}" fill="none"
@@ -318,7 +330,7 @@ function pastaHtml(options, tally, gizli) {
       <ul class="lejant">
         ${options.map((o, i) => `
           <li data-i="${i}">
-            <span class="renk" style="background:var(--s${i + 1})"></span>
+            <span class="renk" style="background:${renk(options, i)}"></span>
             <span class="ad">${esc(o)}</span>
             <span class="sayi">${gizli ? "—" : tally[i]}</span>
             <span class="yuzde">${gizli ? "" : "%" + pct(tally[i], toplam)}</span>
@@ -337,7 +349,7 @@ function cubukHtml(options, tally, gizli) {
             <span>${esc(o)}</span>
             <span class="n">${gizli ? "—" : `${tally[i]} oy · %${pct(tally[i], toplam)}`}</span>
           </div>
-          <div class="bar"><span style="width:${gizli ? 0 : pct(tally[i], toplam)}%"></span></div>
+          <div class="bar"><span style="width:${gizli ? 0 : pct(tally[i], toplam)}%${oyTuru(o) ? `;background:${renk(options, i)}` : ""}"></span></div>
         </div>`).join("")}
     </div>`;
 }

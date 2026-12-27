@@ -189,6 +189,16 @@ input:focus, textarea:focus, select:focus {
 .option.selected .mark { background: var(--gold); border-color: var(--gold); color: #fff; }
 .option .label { flex: 1; }
 
+/* Kabul yeşil, Ret kırmızı, Çekimser gri */
+.option[data-oy="kabul"]    { --oy: var(--kabul);    --oy-zemin: #f0f8f3; }
+.option[data-oy="ret"]      { --oy: var(--ret);      --oy-zemin: #fdf2f1; }
+.option[data-oy="cekimser"] { --oy: var(--cekimser); --oy-zemin: #f3f4f6; }
+.option:not([data-oy=""]) .mark { border: 2px solid var(--oy); }
+.option:not([data-oy=""]):hover:not(:disabled) { border-color: var(--oy); background: #fff; }
+.option:not([data-oy=""]).selected,
+.option:not([data-oy=""]).selected:hover:not(:disabled) { border-color: var(--oy); background: var(--oy-zemin); }
+.option:not([data-oy=""]).selected .mark { background: var(--oy); }
+
 /* ---------- Sonuç çubukları ---------- */
 
 .tally { display: grid; gap: 10px; }
@@ -312,10 +322,15 @@ body.screen {
    SONUÇ GRAFİĞİ (halka pasta)
    Paletler renk körlüğü ve kontrast testinden geçmiştir
    (2–5 seçeneğin her biri, pastanın son–ilk dilim komşuluğu dahil).
-   Sıra sabittir: 1. seçenek her zaman --s1 renginde çizilir.
+   Kabul/Ret/Çekimser kendi renginde, özel seçenekler sırasına göre
+   (1. seçenek --s1) çizilir. Yeşil–kırmızı ayrımı renk körlüğünde
+   zayıftır; bu yüzden adlar ve sayılar hep yanında yazılır.
    ============================================================ */
 
 :root {
+  --kabul: #2C8F56;    /* yeşil   */
+  --ret: #C0392B;      /* kırmızı */
+  --cekimser: #7F8894; /* gri     */
   --s1: #B8862F;   /* altın     */
   --s2: #2F6DB5;   /* mavi      */
   --s3: #1E9E8A;   /* camgöbeği */
@@ -328,6 +343,9 @@ body.screen {
 }
 
 body.screen {
+  --kabul: #3DB56E;
+  --ret: #E0483E;
+  --cekimser: #A3ADBA;
   --s1: #B8862F;
   --s2: #4F8AE0;
   --s3: #149575;

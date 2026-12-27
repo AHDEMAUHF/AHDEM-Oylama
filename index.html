@@ -54,7 +54,7 @@
 
 <script type="module">
 import {
-  sb, $, esc, ensureAnonSession, anonOturumuYenile, normalizeName, titleCase,
+  sb, $, esc, ensureAnonSession, anonOturumuYenile, oyTuru, normalizeName, titleCase,
   vekilDurum, listen, warnIfNotConfigured, zamanAsimi, agHatasiMi, bekle
 } from "./assets/app.js";
 
@@ -265,7 +265,7 @@ function ciz(gonderiliyor = null) {
 
     <div class="options">
       ${opts.map((o, i) => `
-        <button class="option ${secili === i ? "selected" : ""}" data-i="${i}" ${gonderiliyor !== null ? "disabled" : ""}>
+        <button class="option ${secili === i ? "selected" : ""}" data-i="${i}" data-oy="${oyTuru(o)}" ${gonderiliyor !== null ? "disabled" : ""}>
           <span class="mark">&#10003;</span>
           <span class="label">${esc(o)}</span>
         </button>`).join("")}
