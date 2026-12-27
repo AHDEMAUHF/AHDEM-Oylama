@@ -71,6 +71,18 @@ select u.email from public.admins a join auth.users u on u.id = a.user_id;
 > oyları silebilirdi. `admins` tablosu bunu engeller — kayıtlar açık kalsa bile
 > yeni bir hesabın hiçbir yetkisi olmaz.
 
+### 5b. Panelden hesap ekleme
+
+`supabase/divan-onay.sql` dosyasının tamamını SQL Editor'de bir kez çalıştır.
+Bundan sonra yeni divan hesabı için Supabase'e girmek gerekmez:
+
+1. Kişi `divan.html` giriş ekranında **Hesap açın** der; ekranında bir onay kodu çıkar.
+2. Yetkili biri panelin altındaki **Divan hesapları** bölümünde kodu karşılaştırıp
+   **Onayla** der.
+
+Doğrulama e-postası gönderilmediği için ad ve e-posta kişinin beyanıdır; kodu
+sormadan onaylama. SQL ile eklenen ana hesabın yetkisi panelden kaldırılamaz.
+
 ### 6. Anahtarları siteye gir
 
 **Project Settings** → **API Keys** sayfasından iki değeri kopyala ve

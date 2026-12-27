@@ -25,7 +25,7 @@
   <p class="eyebrow">Yetkili giriş</p>
   <h1>Divan paneli</h1>
   <p class="sub">Oylamaları buradan oluşturur, açar ve kapatırsınız.</p>
-  <div class="card" style="margin-top:22px">
+  <div class="card" id="kart-giris" style="margin-top:22px">
     <div class="field">
       <label for="mail">Hesap</label>
       <input type="text" id="mail" autocomplete="username">
@@ -35,8 +35,48 @@
       <input type="password" id="sifre" autocomplete="current-password" enterkeyhint="go">
     </div>
     <button class="btn" id="btn-login">Giriş Yap</button>
+    <p class="muted" style="margin:14px 0 0">Hesabınız yok mu? <a href="#" id="ac-kayit">Hesap açın</a></p>
   </div>
+
+  <form class="card hidden" id="kart-kayit" style="margin-top:22px" novalidate>
+    <div class="field">
+      <label for="k-ad">Ad ve soyad</label>
+      <input type="text" id="k-ad" autocomplete="name" autocapitalize="words">
+    </div>
+    <div class="field">
+      <label for="k-mail">E-posta</label>
+      <input type="email" id="k-mail" autocomplete="username" autocapitalize="none">
+    </div>
+    <div class="field">
+      <label for="k-sifre">Şifre <span class="muted">(en az 8 karakter)</span></label>
+      <input type="password" id="k-sifre" autocomplete="new-password">
+    </div>
+    <div class="field">
+      <label for="k-sifre2">Şifre tekrar</label>
+      <input type="password" id="k-sifre2" autocomplete="new-password">
+    </div>
+    <button class="btn" id="btn-kayit" type="submit">Hesap Aç</button>
+    <p class="muted" style="margin:14px 0 0">Hesabınız var mı? <a href="#" id="ac-giris">Giriş yapın</a></p>
+  </form>
   <div id="login-hata"></div>
+</section>
+
+<!-- Onay bekliyor -->
+<section class="wrap narrow hidden" id="view-bekle">
+  <p class="eyebrow">Onay bekleniyor</p>
+  <h1>Hesabınız açıldı</h1>
+  <p class="sub">Divandan yetkili birinin sizi onaylaması gerekiyor. Onaylandığınızda panel kendiliğinden açılır.</p>
+  <div class="card" style="margin-top:22px">
+    <p class="muted" style="margin:0">Onay kodunuz</p>
+    <p id="b-kod" style="font-size:2rem;font-weight:600;letter-spacing:.12em;margin:4px 0 12px"></p>
+    <p style="margin:0 0 18px">Bu kodu sizi onaylayacak kişiye söyleyin. O da panelde aynı kodu görecek.</p>
+    <p class="muted" id="b-hesap" style="margin:0 0 14px"></p>
+    <div class="row">
+      <button class="btn" id="btn-bekle-bak">Tekrar Kontrol Et</button>
+      <button class="btn ghost" id="btn-bekle-cikis">Çıkış</button>
+    </div>
+  </div>
+  <div id="bekle-hata"></div>
 </section>
 
 <!-- Panel -->
@@ -100,6 +140,14 @@
     <div class="scroll" style="margin-top:14px"><div id="vekiller"></div></div>
   </div>
 
+  <!-- Divan hesapları -->
+  <div class="card">
+    <h2>Divan hesapları</h2>
+    <p class="muted" style="margin:0 0 14px">Yeni kişi bu sayfadaki giriş ekranında “Hesap açın” der, siz buradan onaylarsınız. Onaylamadan önce kişinin ekranındaki kodu sorun.</p>
+    <div id="hesaplar"></div>
+    <div id="hesap-hata"></div>
+  </div>
+
 </section>
 
 <script type="module">
@@ -117,8 +165,95 @@ $("#mail").value = CONFIG.adminEmail;
 async function baslat() {
   if (warnIfNotConfigured()) return;
   const { data: { session } } = await sb.auth.getSession();
-  if (session && !session.user.is_anonymous) { sb.realtime.setAuth(session.access_token); panelAc(); }
+  if (session && !session.user.is_anonymous) await yetkiBak();
 }
+
+function gorunum(id) {
+  for (const v of ["view-login", "view-bekle", "view-panel"]) $("#" + v).classList.toggle("hidden", v !== id);
+}
+
+const hataYaz = (kutu, metin) => { $(kutu).innerHTML = metin ? '<div class="note error">' + esc(metin) + "</div>" : ""; };
+
+/** Hesabı açan ile onaylayanın karşılaştırdığı kısa kod. */
+const onayKodu = (id) => id.slice(0, 6).toUpperCase();
+
+// Oturum açık olmak yetmez: hesap admins tablosunda değilse bekleme ekranı gösterilir.
+// Panel yalnızca görüntüdür; yetkiyi veritabanı kuralları ayrıca denetler.
+let panelAcik = false, bekleSayaci = null;
+async function yetkiBak() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { clearInterval(bekleSayaci); bekleSayaci = null; gorunum("view-login"); return; }
+  const { data: yetkili, error } = await sb.rpc("is_admin");
+  if (panelAcik) return;
+  if (!error && yetkili === true) {
+    clearInterval(bekleSayaci); bekleSayaci = null;
+    panelAcik = true;
+    sb.realtime.setAuth(session.access_token);
+    panelAc();
+    return;
+  }
+  if (error && $("#view-bekle").classList.contains("hidden")) {
+    hataYaz("#login-hata", "Sunucuya ulaşılamadı. Sayfayı yenileyip tekrar deneyin.");
+    return;
+  }
+  hataYaz("#bekle-hata", error ? "Sunucuya ulaşılamadı, yeniden denenecek." : "");
+  $("#b-kod").textContent = onayKodu(session.user.id);
+  $("#b-hesap").textContent = session.user.email;
+  gorunum("view-bekle");
+  bekleSayaci ??= setInterval(() => { if (!document.hidden) yetkiBak(); }, 10000);
+}
+
+async function cikisYap() {
+  await sb.auth.signOut({ scope: "local" });
+  location.reload();
+}
+
+$("#btn-bekle-bak").addEventListener("click", yetkiBak);
+$("#btn-bekle-cikis").addEventListener("click", cikisYap);
+
+/* ---------- Hesap açma ---------- */
+
+function kayitGoster(kayit) {
+  $("#kart-giris").classList.toggle("hidden", kayit);
+  $("#kart-kayit").classList.toggle("hidden", !kayit);
+  hataYaz("#login-hata", "");
+  $(kayit ? "#k-ad" : "#mail").focus();
+}
+$("#ac-kayit").addEventListener("click", (e) => { e.preventDefault(); kayitGoster(true); });
+$("#ac-giris").addEventListener("click", (e) => { e.preventDefault(); kayitGoster(false); });
+
+$("#kart-kayit").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const ad = $("#k-ad").value.replace(/\s+/g, " ").trim(), email = $("#k-mail").value.trim();
+  const password = $("#k-sifre").value;
+  const eksik =
+    ad.split(" ").length < 2 ? "Lütfen hem adınızı hem soyadınızı yazın."
+    : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "Geçerli bir e-posta adresi yazın."
+    : password.length < 8 ? "Şifre en az 8 karakter olmalı."
+    : password !== $("#k-sifre2").value ? "İki şifre aynı değil." : "";
+  hataYaz("#login-hata", eksik);
+  if (eksik) return;
+
+  const btn = $("#btn-kayit");
+  btn.disabled = true;
+  const { data, error } = await sb.auth.signUp({ email, password, options: { data: { ad } } });
+  btn.disabled = false;
+  if (error) {
+    const m = error.message || "";
+    hataYaz("#login-hata",
+      /already registered|already exists/i.test(m) ? "Bu e-postayla zaten bir hesap var. Giriş yapmayı deneyin."
+      : /rate limit/i.test(m) ? "Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin."
+      : /password/i.test(m) ? "Şifre kabul edilmedi. Daha uzun ve zor bir şifre seçin."
+      : "Hesap açılamadı: " + m);
+    return;
+  }
+  if (!data.session) {
+    kayitGoster(false);
+    hataYaz("#login-hata", "Hesap açıldı ama önce e-postanıza gelen bağlantıyla doğrulamanız gerekiyor.");
+    return;
+  }
+  await yetkiBak();
+});
 
 $("#btn-login").addEventListener("click", girisYap);
 $("#sifre").addEventListener("keydown", (e) => { if (e.key === "Enter") girisYap(); });
@@ -126,28 +261,24 @@ $("#sifre").addEventListener("keydown", (e) => { if (e.key === "Enter") girisYap
 async function girisYap() {
   const btn = $("#btn-login");
   btn.disabled = true;
-  const { data, error } = await sb.auth.signInWithPassword({
+  hataYaz("#login-hata", "");
+  const { error } = await sb.auth.signInWithPassword({
     email: $("#mail").value.trim(),
     password: $("#sifre").value,
   });
   btn.disabled = false;
   if (error) {
-    $("#login-hata").innerHTML = '<div class="note error">Giriş başarısız: ' + esc(error.message) + "</div>";
+    hataYaz("#login-hata", /invalid login credentials/i.test(error.message)
+      ? "E-posta ya da şifre hatalı." : "Giriş başarısız: " + error.message);
     return;
   }
-  sb.realtime.setAuth(data.session.access_token);
-  panelAc();
+  await yetkiBak();
 }
 
 function panelAc() {
-  $("#view-login").classList.add("hidden");
-  $("#view-panel").classList.remove("hidden");
+  gorunum("view-panel");
   $("#who").innerHTML = "Divan<br><a href='#' id='cikis' class='muted'>çıkış</a>";
-  $("#cikis").addEventListener("click", async (e) => {
-    e.preventDefault();
-    await sb.auth.signOut();
-    location.reload();
-  });
+  $("#cikis").addEventListener("click", (e) => { e.preventDefault(); cikisYap(); });
   secenekAlaniKur();
   pastaEtkilesim($("#aktif"));
   tazele();
@@ -155,6 +286,61 @@ function panelAc() {
   listen("divan-tally", "poll_tally", tazele);
   listen("divan-voters", "voters", tazele);
   listen("divan-votes", "votes", tazele);
+  hesaplariCiz();
+  setInterval(() => { if (!document.hidden) hesaplariCiz(); }, 20000);
+}
+
+/* ---------- Divan hesapları ---------- */
+
+// Yetki denetimi veritabanındaki divan_* fonksiyonlarındadır (supabase/divan-onay.sql).
+async function hesaplariCiz() {
+  const kok = $("#hesaplar");
+  const [b, y] = await Promise.all([sb.rpc("divan_bekleyenler"), sb.rpc("divan_listesi")]);
+  const hata = b.error || y.error;
+  if (hata) {
+    kok.innerHTML = '<p class="muted">' + (hata.code === "PGRST202"
+      ? "Bu bölüm için supabase/divan-onay.sql henüz çalıştırılmamış."
+      : "Hesaplar yüklenemedi, yeniden denenecek.") + "</p>";
+    return;
+  }
+  const kisi = (k) => `<b>${esc(k.ad || k.eposta)}</b>${k.ad ? `<br><span class="muted">${esc(k.eposta)}</span>` : ""}`;
+  kok.innerHTML = `
+    <h3 style="margin:0 0 8px">Onay bekleyenler (${b.data.length})</h3>
+    ${b.data.length ? `<div class="scroll"><table>
+      <tr><th>Kişi</th><th>Onay kodu</th><th></th></tr>
+      ${b.data.map((k, i) => `<tr>
+        <td>${kisi(k)}</td>
+        <td><b style="letter-spacing:.08em">${onayKodu(k.user_id)}</b></td>
+        <td><div class="row"><button class="btn sm" data-onayla="${i}">Onayla</button>
+          <button class="btn danger sm" data-reddet="${i}">Reddet</button></div></td>
+      </tr>`).join("")}
+    </table></div>` : '<p class="muted" style="margin:0">Onay bekleyen kimse yok.</p>'}
+    <h3 style="margin:22px 0 8px">Yetkililer (${y.data.length})</h3>
+    <div class="scroll"><table>
+      <tr><th>Kişi</th><th>Eklendi</th><th></th></tr>
+      ${y.data.map((k, i) => `<tr>
+        <td>${kisi(k)}</td>
+        <td class="num">${fmtDateTime(k.eklendi)}</td>
+        <td>${k.ben ? '<span class="tag">Siz</span>' : k.kalici ? '<span class="tag">Ana hesap</span>'
+          : `<button class="btn danger sm" data-kaldir="${i}">Yetkiyi Kaldır</button>`}</td>
+      </tr>`).join("")}
+    </table></div>`;
+
+  const bagla = (ad, liste, fn, soru) => $$(`[data-${ad}]`, kok).forEach((d) => d.addEventListener("click", async () => {
+    const k = liste[Number(d.dataset[ad])];
+    if (!confirm(soru(k))) return;
+    d.disabled = true;
+    const { error } = await sb.rpc(fn, { hedef: k.user_id });
+    hataYaz("#hesap-hata", error ? "İşlem yapılamadı: " + error.message : "");
+    hesaplariCiz();
+  }));
+  const kim = (k) => (k.ad ? `${k.ad} (${k.eposta})` : k.eposta);
+  bagla("onayla", b.data, "divan_onayla", (k) =>
+    `${kim(k)} onaylansın mı?\n\nOnay kodu: ${onayKodu(k.user_id)}\nKişinin ekranındaki kod aynı değilse onaylamayın.\n\nBu kişi oylama açıp kapatabilecek, vekilleri ve oyları silebilecek, başka hesapları da onaylayabilecek.`);
+  bagla("reddet", b.data, "divan_reddet", (k) =>
+    `${kim(k)} hesabı silinsin mi?\n\nGeri alınamaz. Kişi isterse yeniden hesap açabilir.`);
+  bagla("kaldir", y.data, "divan_kaldir", (k) =>
+    `${kim(k)} artık divan paneline giremesin mi?\n\nHesabı silinmez, onay bekleyenlere döner.`);
 }
 
 /* ---------- Seçenek alanı ---------- */
